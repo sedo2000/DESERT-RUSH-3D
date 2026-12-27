@@ -24,7 +24,7 @@ function makeSurfaceMaps(size=128){
  const hash=(x:number,y:number)=>{const n=Math.sin(x*127.1+y*311.7)*43758.5453;return n-Math.floor(n);};
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){const i=y*size+x;const n=hash(x,y)*.48+hash(Math.floor(x/4),Math.floor(y/4))*.32+hash(Math.floor(x/13),Math.floor(y/13))*.2;height[i]=n;}
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){const i=y*size+x,l=height[y*size+(x+size-1)%size],r=height[y*size+(x+1)%size],u=height[((y+size-1)%size)*size+x],d=height[((y+1)%size)*size+x];const nx=(l-r)*2.6,ny=(u-d)*2.6,nz=1,len=Math.hypot(nx,ny,nz);normal.set([Math.round((nx/len*.5+.5)*255),Math.round((ny/len*.5+.5)*255),Math.round((nz/len*.5+.5)*255),255],i*4);const v=Math.round((.62+hash(x*3,y*3)*.34)*255);rough.set([v,v,v,255],i*4);const cavity=Math.round((.76+height[i]*.24)*255);ao.set([cavity,cavity,cavity,255],i*4);}
- const texture=(data:Uint8Array)=>{const t=new THREE.DataTexture(data,size,size,THREE.RGBAFormat);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(18,18);t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t;};
+ const texture=(data:Uint8Array)=>{const owned=new Uint8Array(size*size*4);owned.set(data);const t=new THREE.DataTexture(owned,size,size,THREE.RGBAFormat);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(18,18);t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t;};
  return {normal: texture(normal),roughness:texture(rough),ao:texture(ao)};
 }
 const surfaceMaps=makeSurfaceMaps();
