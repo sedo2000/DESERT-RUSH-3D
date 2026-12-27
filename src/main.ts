@@ -28,7 +28,7 @@ for(let i=0;i<240;i++){const z=155-rand(i+200)*650,x=(rand(i+400)-.5)*120;if(Mat
 for(let i=0;i<22;i++){const x=(rand(i+900)-.5)*480,z=-340-rand(i+1000)*300,h=45+rand(i+1100)*100,m=new THREE.Mesh(new THREE.ConeGeometry(22+rand(i+1200)*28,h,5),cliffDark);m.position.set(x,h/2-5,z);scene.add(m);}
 
 await RAPIER.init();const world=new RAPIER.World({x:0,y:-9.81,z:0});world.timestep=1/60;
-const floor=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-1.15,0));world.createCollider(RAPIER.ColliderDesc.cuboid(500,.15,500).setFriction(1.2),floor);
+const floor=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-.15,0));world.createCollider(RAPIER.ColliderDesc.cuboid(500,.15,500).setFriction(1.2),floor);
 for(let i=0;i<65;i++){const z=130-rand(i+1300)*560,x=(rand(i+1500)>.5?1:-1)*(21+rand(i+1600)*19),r=1.5+rand(i+1700)*2.4,b=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x,r*.35,z));world.createCollider(RAPIER.ColliderDesc.ball(r).setFriction(1.4),b);}
 const car=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0,1.7,105).setLinearDamping(.12).setAngularDamping(1.9).setCcdEnabled(true));car.setAdditionalMass(680,true);world.createCollider(RAPIER.ColliderDesc.cuboid(1.08,.48,1.62).setFriction(1.15).setRestitution(.08),car);
 const visual=new THREE.Group();scene.add(visual);const box=(w:number,h:number,d:number,c:THREE.Material,y:number,z:number)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),c);m.position.set(0,y,z);m.castShadow=true;visual.add(m);return m;};
@@ -62,7 +62,7 @@ el('again').addEventListener('click',()=>{reset();started=true;ui.finish.classLi
 
 let audio:AudioContext|undefined,osc:OscillatorNode|undefined,gain:GainNode|undefined;
 function startAudio(){if(audio)return;audio=new AudioContext();osc=audio.createOscillator();osc.type='sawtooth';const filter=audio.createBiquadFilter();filter.type='lowpass';filter.frequency.value=420;gain=audio.createGain();gain.gain.value=.0001;osc.connect(filter).connect(gain).connect(audio.destination);osc.start();}
-function updateAudio(speed:number,throttle:boolean){if(!audio||!osc||!gain)return;osc.frequency.setTargetAtTime(90+speed*7+(throttle?90:0),audio.currentTime,.08);gain.gain.setTargetAtTime(started&&!paused?.025:0,audio.currentTime,.12);}
+function updateAudio(speed:number,throttle:boolean){if(!audio||!osc||!gain)return;osc.frequency.setTargetAtTime(90+speed*7+(throttle?90:0),audio.currentTime,.08);gain.gain.setTargetAtTime((started&&!paused) ? .025 : 0,audio.currentTime,.12);}
 
 function update(dt:number){if(!started||paused||finished)return;elapsed+=dt;
  const gas=keys.ArrowUp||keys.KeyW||keys.gas,brake=keys.ArrowDown||keys.KeyS||keys.brake,left=keys.ArrowLeft||keys.KeyA||keys.left,right=keys.ArrowRight||keys.KeyD||keys.right,hand=keys.Space;
