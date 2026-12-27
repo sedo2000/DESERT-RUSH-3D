@@ -91,7 +91,7 @@ document.querySelectorAll<HTMLElement>('[data-k]').forEach(b => {
   b.onpointerdown = e => { b.setPointerCapture(e.pointerId); keys.add(b.dataset.k!); b.classList.add('on'); };
   b.onpointerup = b.onpointercancel = () => { keys.delete(b.dataset.k!); b.classList.remove('on'); };
 });
-document.querySelectorAll<HTMLElement>('[data-a']').forEach(b => b.onclick = () => action(b.dataset.a!));
+document.querySelectorAll<HTMLElement>('[data-a]').forEach(b => b.onclick = () => action(b.dataset.a!));
 $('#q').onclick = () => { high=!high; ao.enabled=bloom.enabled=high; renderer.shadowMap.enabled=high; sun.castShadow=high; $('#q').textContent='Graphics: '+(high?'high':'low'); resize(); };
 $('#play').onclick = () => {
   if (!audio) { audio=new AudioContext(); osc=audio.createOscillator(); osc.type='sawtooth'; gain=audio.createGain(); gain.gain.value=0.04;
@@ -107,7 +107,7 @@ function step(dt: number) {
   const gas=go&&down('KeyW','ArrowUp'), back=go&&down('KeyS','ArrowDown'), hand=down('Space');
   const force = gas?1700 : back&&speed<1?-900 : 0;
   steer += ((Number(down('KeyA','ArrowLeft'))-Number(down('KeyD','ArrowRight')))*0.55/(1+Math.abs(speed)/25)-steer)*0.15;
-  const p=body.translation(), sand = Math.abs(Math.hypot(p.x,p.z-(120+30*Math.sin(3*Math.atan2(p.z,p.x))))>9;
+  const p=body.translation(), sand = Math.abs(Math.hypot(p.x,p.z)-(120+30*Math.sin(3*Math.atan2(p.z,p.x))))>9;
   for (let i=0;i<4;i++) {
     vc.setWheelSteering(i,i<2?steer:0); vc.setWheelEngineForce(i,force*(sand?0.7:1));
     vc.setWheelBrake(i, back&&speed>=1?14 : i>1&&hand?10 : go?0.3:30);
