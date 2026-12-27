@@ -1,17 +1,12 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/><meta name="theme-color" content="#100b08"/><meta name="description" content="DESERT RUSH 3D — a cinematic off-road racing experience."/><title>DESERT RUSH 3D — Off-road Experience</title>
-</head>
-<body><div id="app">
-<div id="game"></div><div class="vignette"></div>
-<header class="topbar"><div class="brand">DESERT <span>RUSH</span><small>OFF-ROAD EXPERIENCE</small></div><div class="top-actions"><div class="race-time"><small>RACE TIME</small><strong id="timer">00:00.0</strong></div><button id="pause" class="icon-btn" aria-label="Pause">Ⅱ</button></div></header>
-<section class="hud"><div class="speed-cluster"><div class="speed-card"><strong id="speed">000</strong><small>KM/H</small></div><div class="gear-card"><small>GEAR</small><strong id="gear">N</strong></div></div><div class="race-card"><div class="race-card-head"><span>CHECKPOINTS</span><b id="checkpoint-label">0 / 6</b></div><div class="progress"><i id="progress"></i></div><small id="race-message">FOLLOW THE TRACK</small></div></section>
-<div id="toast" class="toast"></div>
-<div class="mobile-controls"><div class="steering"><button data-control="left" aria-label="Steer left">‹</button><button data-control="right" aria-label="Steer right">›</button></div><div class="pedals"><button data-control="brake" aria-label="Brake">BRAKE</button><button data-control="gas" class="gas" aria-label="Accelerate">GAS</button></div></div>
-<div id="menu" class="screen"><div class="menu-panel"><div class="kicker">THE CANYON IS CALLING</div><h1>DESERT<br><em>RUSH</em><sup>3D</sup></h1><p>Push your limits across the red-rock wilderness. Find the racing line, hit every checkpoint, and own the desert.</p><button id="start" class="primary-btn">START ENGINE <span>↗</span></button><div class="menu-foot"><span><i></i> FREE DRIVE + CHECKPOINT RUN</span><span>BUILD 1.0</span></div></div></div>
-<div id="pause-screen" class="screen hidden"><div class="menu-panel compact"><div class="kicker">TAKE A BREATHER</div><h2>RACE <em>PAUSED</em></h2><p>Your buggy is waiting.</p><button id="resume" class="primary-btn">RESUME RACE <span>↗</span></button><button id="restart" class="ghost-btn">RESTART RUN</button></div></div>
-<div id="finish-screen" class="screen hidden"><div class="menu-panel compact"><div class="kicker">CANYON CONQUERED</div><h2>RUN <em>COMPLETE</em></h2><p id="final-time">Your time: 00:00.0</p><button id="again" class="primary-btn">RACE AGAIN <span>↗</span></button></div></div>
-<div class="orientation"><div>↻</div><b>ROTATE YOUR DEVICE</b><small>DESERT RUSH is best played in landscape.</small></div>
-<div class="loading" id="loading"><div class="loader-mark">DR<span>.</span></div><div class="loading-track"><i></i></div><small>PREPARING THE DESERT</small></div>
-</div><script type="module" src="/src/main.ts"></script></body></html>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Canyon Rush</title>
+<style>body{margin:0;overflow:hidden;font:600 16px system-ui;color:#fff2e0;touch-action:none;user-select:none}canvas{display:block}
+#hud{position:fixed;left:16px;top:12px;text-shadow:0 1px 4px #000;white-space:pre}
+#menu{position:fixed;inset:0;display:grid;place-content:center;gap:12px;text-align:center;background:#2a0f08b0}
+h1{font-size:48px;margin:0}button{font:inherit;color:inherit;background:#8d3b22d0;border:1px solid #ffd2a0;border-radius:10px;padding:14px 18px;touch-action:none}
+button:active,button.on{background:#e2793d}.pad{position:fixed;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;gap:8px}
+#top{position:fixed;right:12px;top:12px;display:flex;gap:8px}[hidden]{display:none!important}</style>
+<div id="hud"></div><div id="top"><button data-a="cam">Camera</button><button data-a="reset">Reset</button><button data-a="pause">Pause</button></div>
+<div class="pad" style="left:14px"><button data-k="KeyA">◀</button><button data-k="KeyD">▶</button></div>
+<div class="pad" style="right:14px"><button data-k="Space">Drift</button><button data-k="KeyS">Brake / Rev</button><button data-k="KeyW">Gas</button></div>
+<div id="menu"><h1>Canyon Rush</h1><div id="msg">Time trial: clear 8 gates</div><button id="play">Play</button><button id="q">Graphics: high</button></div>
+<script type="module" src="/src/main.ts"></script></html>
