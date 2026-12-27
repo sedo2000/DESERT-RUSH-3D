@@ -13,11 +13,11 @@ const renderer = new THREE.WebGLRenderer({antialias:true});
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.prepend(renderer.domElement);
-const scene = new THREE.Scene(); scene.background = new THREE.Color(0x8fb6d8); scene.fog = new THREE.FogExp2(0xd9a27c, 0.006);
-const camera = new THREE.PerspectiveCamera(65, 1, 0.3, 700);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xc2a27e); scene.fog = new THREE.FogExp2(0xc6a27e, 0.00135);
+const camera = new THREE.PerspectiveCamera(65, 1, 0.3, 1900);
 scene.add(new THREE.HemisphereLight(0xbfd9ff, 0x8a4a2a, 1.3));
 const sun = new THREE.DirectionalLight(0xffd6a5, 3); sun.castShadow = true; sun.shadow.mapSize.set(2048,2048); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.05;
-Object.assign(sun.shadow.camera, {left:-35,right:35,top:35,bottom:-35}); scene.add(sun, sun.target);
+Object.assign(sun.shadow.camera, {left:-95,right:95,top:95,bottom:-95,far:260}); scene.add(sun, sun.target);
 const world = new RAPIER.World({x:0,y:-9.81,z:0}); buildWorld(scene, world);
 
 const composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene,camera));
@@ -79,11 +79,11 @@ const gr=cx.createRadialGradient(32,32,0,32,32,32); gr.addColorStop(0,'#fff'); g
 const dust=new THREE.Points(dustGeo,new THREE.PointsMaterial({color:0xe0a878,size:2,map:new THREE.CanvasTexture(cv),transparent:true,opacity:0.35,depthWrite:false}));
 dust.frustumCulled=false; scene.add(dust); let next=0;
 
-const keys = new Set<string>(); let playing=false, gate=0, time=0, camMode=0, audio: AudioContext|undefined, osc: OscillatorNode, gain: GainNode;
+const keys = new Set<string>(); let playing=false, freeRoam=false, gate=0, time=0, camMode=0, audio: AudioContext|undefined, osc: OscillatorNode, gain: GainNode;
 const action = (a: string) => {
   if (a==='cam') camMode=(camMode+1)%3;
   if (a==='reset') place(gate?gates[gate-1].a:0);
-  if (a==='pause' && playing) { playing=false; keys.clear(); audio?.suspend(); $('#menu').hidden=false; $('#play').textContent='Resume'; }
+  if (a==='pause' && playing) { playing=false; keys.clear(); audio?.suspend(); $('#menu').hidden=false; $('#play').textContent='Desert challenge'; }
 };
 addEventListener('keydown',e => { keys.add(e.code); if(e.code==='KeyC') action('cam'); if(e.code==='KeyR') action('reset'); if(e.code==='Escape') action('pause'); });
 addEventListener('keyup',e => keys.delete(e.code)); addEventListener('blur',() => keys.clear());
@@ -93,7 +93,7 @@ document.querySelectorAll<HTMLElement>('[data-k]').forEach(b => {
 });
 document.querySelectorAll<HTMLElement>('[data-a]').forEach(b => b.onclick = () => action(b.dataset.a!));
 $('#q').onclick = () => { high=!high; ao.enabled=bloom.enabled=high; renderer.shadowMap.enabled=high; sun.castShadow=high; $('#q').textContent='Graphics: '+(high?'high':'low'); resize(); };
-$('#play').onclick = () => {
+$('#free').onclick = () => { freeRoam=true; playing=true; keys.clear(); $('#menu').hidden=true; if (!audio) startAudio(); else audio.resume(); };\nfunction startAudio() { if (!audio) { audio=new AudioContext(); osc=audio.createOscillator(); osc.type='sawtooth'; gain=audio.createGain(); gain.gain.value=0.04; const f=audio.createBiquadFilter(); f.frequency.value=500; osc.connect(f).connect(gain).connect(audio.destination); osc.start(); } audio.resume(); }\n$('#play').onclick = () => {
   if (!audio) { audio=new AudioContext(); osc=audio.createOscillator(); osc.type='sawtooth'; gain=audio.createGain(); gain.gain.value=0.04;
     const f=audio.createBiquadFilter(); f.frequency.value=500; osc.connect(f).connect(gain).connect(audio.destination); osc.start(); }
   audio.resume(); if (gate===8) { gate=0; time=0; place(0); } playing=true; $('#menu').hidden=true; (document.activeElement as HTMLElement).blur();
@@ -136,14 +136,14 @@ renderer.setAnimationLoop(now => {
     gain.gain.value=down('KeyW','ArrowUp')?0.07:0.035;
   }
   fwd.set(0,0,1).applyQuaternion(car.quaternion); fwd.y=0; fwd.normalize();
-  const dist=[9,6,-0.1][camMode];
-  want.copy(car.position).addScaledVector(fwd,-dist); want.y+=[3.6,2.3,1][camMode];
+  const dist=[11,7,-0.1][camMode];
+  want.copy(car.position).addScaledVector(fwd,-dist); want.y+=[4.4,2.8,1][camMode];
   if (camMode<2) want.y=Math.max(want.y,height(want.x,want.z)+1);
   camera.position.lerp(want, camMode===2?1:1-Math.exp(-6*dt));
   look.copy(car.position).addScaledVector(fwd,5); look.y+=0.8; camera.lookAt(look);
   camera.fov=65+Math.min(kmh/8,14); camera.updateProjectionMatrix();
   sun.position.set(p.x+40,p.y+55,p.z+20); sun.target.position.copy(p);
-  gates.forEach((g,i) => g.m.emissiveIntensity = i===gate?3:0.2);
-  $('#hud').textContent=`${kmh.toFixed(0)} km/h   gear ${speed<-0.5?'R':Math.min(5,1+Math.floor(kmh/28))}\nGate ${gate}/8   ${time.toFixed(1)} s${playing&&countdown>0?'\n'+Math.ceil(countdown):''}`;
+  gates.forEach((g,i) => { g.m.emissiveIntensity = !freeRoam && i===gate?3:0.2; g.m.visible=!freeRoam; });
+  $('#hud').textContent=`${kmh.toFixed(0)} km/h   gear ${speed<-0.5?'R':Math.min(5,1+Math.floor(kmh/28))}\n${freeRoam?'FREE ROAM • Explore the desert':`Gate ${gate}/8   ${time.toFixed(1)} s`}${playing&&!freeRoam&&countdown>0?'\n'+Math.ceil(countdown):''}`;
   composer.render();
 });
