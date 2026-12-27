@@ -4,6 +4,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import {EffectComposer} from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/examples/jsm/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import {Reflector} from 'three/examples/jsm/objects/Reflector.js';
 
 const el=(id:string)=>document.getElementById(id)!;
 const ui={speed:el('speed'),gear:el('gear'),timer:el('timer'),cp:el('checkpoint-label'),progress:el('progress') as HTMLElement,message:el('race-message'),menu:el('menu'),pause:el('pause-screen'),finish:el('finish-screen'),loading:el('loading'),toast:el('toast'),finalTime:el('final-time')};
@@ -13,11 +14,44 @@ const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,1100);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;el('game').appendChild(renderer.domElement);
 let composer:EffectComposer|undefined;try{composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.2,.4,.88));}catch{composer=undefined;}
-scene.add(new THREE.HemisphereLight(0xc9e8ff,0x6e2d17,1.85));const sun=new THREE.DirectionalLight(0xffd8a8,3.1);sun.position.set(-75,125,45);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-120;sun.shadow.camera.right=120;sun.shadow.camera.top=120;sun.shadow.camera.bottom=-120;scene.add(sun);
+scene.add(new THREE.HemisphereLight(0xc9e8ff,0x6e2d17,1.85));const sun=new THREE.DirectionalLight(0xffd8a8,3.1);sun.position.set(-75,125,45);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.radius=4;sun.shadow.bias=-0.0002;sun.shadow.normalBias=.035;sun.shadow.camera.left=-120;sun.shadow.camera.right=120;sun.shadow.camera.top=120;sun.shadow.camera.bottom=-120;scene.add(sun);
 const material=(c:number,r=1,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
 const sand=material(0xc98b49),roadMat=material(0xe1a75f),cliff=material(0x984323),cliffDark=material(0x71321f),rock=material(0x854027),frameMat=material(0x171c1d,.55,.45),teal=material(0x168c89,.38,.38),rubber=material(0x171514),alloy=material(0xb8b7ae,.32,.75);
+
+// 01–04: procedural surface detail, tangent-space normal, roughness and AO maps.
+function makeSurfaceMaps(size=128){
+ const height=new Float32Array(size*size),normal=new Uint8Array(size*size*4),rough=new Uint8Array(size*size*4),ao=new Uint8Array(size*size*4);
+ const hash=(x:number,y:number)=>{const n=Math.sin(x*127.1+y*311.7)*43758.5453;return n-Math.floor(n);};
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){const i=y*size+x;const n=hash(x,y)*.48+hash(Math.floor(x/4),Math.floor(y/4))*.32+hash(Math.floor(x/13),Math.floor(y/13))*.2;height[i]=n;}
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){const i=y*size+x,l=height[y*size+(x+size-1)%size],r=height[y*size+(x+1)%size],u=height[((y+size-1)%size)*size+x],d=height[((y+1)%size)*size+x];const nx=(l-r)*2.6,ny=(u-d)*2.6,nz=1,len=Math.hypot(nx,ny,nz);normal.set([Math.round((nx/len*.5+.5)*255),Math.round((ny/len*.5+.5)*255),Math.round((nz/len*.5+.5)*255),255],i*4);const v=Math.round((.62+hash(x*3,y*3)*.34)*255);rough.set([v,v,v,255],i*4);const cavity=Math.round((.76+height[i]*.24)*255);ao.set([cavity,cavity,cavity,255],i*4);}
+ const texture=(data:Uint8Array)=>{const t=new THREE.DataTexture(data,size,size,THREE.RGBAFormat);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(18,18);t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t;};
+ return {normal: texture(normal),roughness:texture(rough),ao:texture(ao)};
+}
+const surfaceMaps=makeSurfaceMaps();
+function cinematicMaterial(m:THREE.MeshStandardMaterial,scatter=false){
+ m.onBeforeCompile=(shader)=>{
+  shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+   float fresnelEdge = pow(1.0 - max(dot(normalize(normal), normalize(vViewPosition)), 0.0), 3.0);
+   totalEmissiveRadiance += vec3(0.10, 0.045, 0.018) * fresnelEdge * 0.62;
+   ${scatter?'float warmScatter = pow(max(dot(normalize(normal), normalize(vViewPosition) * -1.0), 0.0), 2.0); totalEmissiveRadiance += vec3(0.16, 0.055, 0.018) * warmScatter * 0.22;':''}`);
+ };
+ m.customProgramCacheKey=()=>scatter?'desert-fresnel-sss-v1':'desert-fresnel-v1';
+}
+sand.normalMap=surfaceMaps.normal;sand.normalScale.set(.42,.42);sand.roughnessMap=surfaceMaps.roughness;sand.aoMap=surfaceMaps.ao;sand.aoMapIntensity=.65;cinematicMaterial(sand,true);cinematicMaterial(teal);cinematicMaterial(cliff);cinematicMaterial(cliffDark);cinematicMaterial(rock);
+
 const height=(x:number,z:number)=>Math.sin(x*.028)*.38+Math.cos(z*.023)*.42+Math.sin((x+z)*.011)*.65+Math.sin(x*.09+z*.04)*.08;
-const terrainGeo=new THREE.PlaneGeometry(1000,1000,140,140);terrainGeo.rotateX(-Math.PI/2);const pa=terrainGeo.attributes.position;for(let i=0;i<pa.count;i++)pa.setY(i,height(pa.getX(i),pa.getZ(i)));terrainGeo.computeVertexNormals();const terrain=new THREE.Mesh(terrainGeo,sand);terrain.receiveShadow=true;scene.add(terrain);
+const terrainGeo=new THREE.PlaneGeometry(1000,1000,140,140);terrainGeo.rotateX(-Math.PI/2);terrainGeo.setAttribute('uv2',new THREE.BufferAttribute(terrainGeo.attributes.uv.array,2));const pa=terrainGeo.attributes.position;for(let i=0;i<pa.count;i++)pa.setY(i,height(pa.getX(i),pa.getZ(i)));terrainGeo.computeVertexNormals();const terrain=new THREE.Mesh(terrainGeo,sand);terrain.receiveShadow=true;scene.add(terrain);
+
+// 07–08: a reflective desert oasis with animated caustic light patterns.
+const oasisX=36,oasisZ=-92;
+const mirror=new Reflector(new THREE.PlaneGeometry(18,18),{clipBias:.003,textureWidth:512,textureHeight:512,color:0x718f9b});
+mirror.rotation.x=-Math.PI/2;mirror.position.set(oasisX,.075,oasisZ);scene.add(mirror);
+const causticMaterial=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{uTime:{value:0}},vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,fragmentShader:`varying vec2 vUv;uniform float uTime;float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}void main(){vec2 uv=vUv*8.0;float n=noise(uv+uTime*.22)+noise(uv*1.8-uTime*.14)*.5;float lines=pow(max(0.0,sin(n*13.0+uTime*.8)),12.0);float edge=smoothstep(0.0,.16,min(min(vUv.x,1.0-vUv.x),min(vUv.y,1.0-vUv.y)));gl_FragColor=vec4(0.45,0.78,0.86,lines*.27*edge);}`});
+const caustics=new THREE.Mesh(new THREE.PlaneGeometry(17.8,17.8),causticMaterial);caustics.rotation.x=-Math.PI/2;caustics.position.set(oasisX,.095,oasisZ);scene.add(caustics);
+// 10: low-density animated volumetric dust haze across the canyon.
+const fogMaterial=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:{uTime:{value:0}},vertexShader:`varying vec3 vLocal;void main(){vLocal=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,fragmentShader:`varying vec3 vLocal;uniform float uTime;float h(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}void main(){vec3 p=vLocal*.11+vec3(0.0,uTime*.018,uTime*.012);float n=h(floor(p))+h(floor(p*2.3))*.35;float vertical=1.0-smoothstep(1.0,8.0,abs(vLocal.y));float density=smoothstep(.35,.92,n)*vertical*.12;gl_FragColor=vec4(0.78,0.48,0.29,density);}`});
+const fogVolume=new THREE.Mesh(new THREE.BoxGeometry(54,15,620),fogMaterial);fogVolume.position.set(0,7,-175);scene.add(fogVolume);
+
 const points:THREE.Vector3[]=[];for(let i=0;i<=120;i++){const z=145-i*5.5,x=Math.sin(i*.065)*11+Math.sin(i*.019)*7+Math.sin(i*.15)*1.2;points.push(new THREE.Vector3(x,.13,z));}
 const track=new THREE.CatmullRomCurve3(points);track.curveType='centripetal';const verts:number[]=[],indices:number[]=[];const segments=800;
 for(let i=0;i<=segments;i++){const p=track.getPointAt(i/segments),t=track.getTangentAt(i/segments),s=new THREE.Vector3(-t.z,0,t.x).normalize();for(const side of [-1,1]){const v=p.clone().addScaledVector(s,side*7.8);verts.push(v.x,.19,v.z);}}
@@ -83,7 +117,7 @@ function update(dt:number){if(!started||paused||finished)return;elapsed+=dt;
  ui.speed.textContent=String(Math.round(currentSpeed)).padStart(3,'0');ui.gear.textContent=currentSpeed<2?'N':currentSpeed<35?'1':currentSpeed<70?'2':currentSpeed<110?'3':'4';ui.timer.textContent=formatTime(elapsed);updateAudio(currentSpeed,!!gas);
 }
 function cameraUpdate(dt:number){const p=car.translation(),r=car.rotation(),q=new THREE.Quaternion(r.x,r.y,r.z,r.w);let offset:THREE.Vector3,look:THREE.Vector3;if(cameraMode===0){offset=new THREE.Vector3(0,5.3,11.5);look=new THREE.Vector3(0,1.25,-5.5);}else if(cameraMode===1){offset=new THREE.Vector3(0,3.2,7.4);look=new THREE.Vector3(0,1.2,-5.5);}else{offset=new THREE.Vector3(0,1.8,-.25);look=new THREE.Vector3(0,1.65,-15);}const base=new THREE.Vector3(p.x,p.y,p.z);camera.position.lerp(base.clone().add(offset.applyQuaternion(q)),1-Math.pow(.001,dt));camera.lookAt(base.clone().add(look.applyQuaternion(q)));camera.fov=THREE.MathUtils.damp(camera.fov,62+Math.min(currentSpeed*.09,10),3,dt);camera.updateProjectionMatrix();}
-const clock=new THREE.Clock();function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.04);update(dt);cameraUpdate(dt);if(composer)composer.render();else renderer.render(scene,camera);}camera.position.set(0,7,118);camera.lookAt(0,1,105);frame();
+const clock=new THREE.Clock();function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.04);causticMaterial.uniforms.uTime.value+=dt;fogMaterial.uniforms.uTime.value+=dt;update(dt);cameraUpdate(dt);if(composer)composer.render();else renderer.render(scene,camera);}camera.position.set(0,7,118);camera.lookAt(0,1,105);frame();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);composer?.setSize(innerWidth,innerHeight);});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&started&&!paused&&!finished)togglePause();});
 await new Promise(resolve=>setTimeout(resolve,850));ui.loading.classList.add('done');
